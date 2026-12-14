@@ -36,6 +36,7 @@ class SessionManager(private val context: Context) {
         val USER_ID = stringPreferencesKey("user_id")
         val USER_NAME = stringPreferencesKey("user_name")
         val IS_DEMO = booleanPreferencesKey("is_demo")
+        val GITHUB_TOKEN = stringPreferencesKey("github_token")
     }
 
     val sessionFlow: Flow<SessionState> = context.sessionStore.data.map { prefs ->
@@ -82,7 +83,24 @@ class SessionManager(private val context: Context) {
         )
     }
 
+    val githubTokenFlow: Flow<String?> = context.sessionStore.data.map { prefs ->
+        prefs[Keys.GITHUB_TOKEN]
+    }
+
+    suspend fun currentGithubToken(): String? = githubTokenFlow.first()
+
+    suspend fun saveGithubToken(token: String?) {
+        context.sessionStore.edit { prefs ->
+            if (token.isNullOrBlank()) prefs.remove(Keys.GITHUB_TOKEN)
+            else prefs[Keys.GITHUB_TOKEN] = token.trim()
+        }
+    }
+
     suspend fun clear() {
-        context.sessionStore.edit { it.clear() }
+        val token = currentGithubToken()
+        context.sessionStore.edit { prefs ->
+            prefs.clear()
+            if (!token.isNullOrBlank()) prefs[Keys.GITHUB_TOKEN] = token
+        }
     }
 }

@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,10 +52,35 @@ class MainViewModel(repository: ContentRepository) : ViewModel() {
     }
 }
 
+private sealed interface MainTab {
+    val key: String
+    val title: String
+
+    data object Home : MainTab {
+        override val key = "home"
+        override val title = "Главная"
+    }
+
+    data class LibraryTab(val library: Library) : MainTab {
+        override val key = "library_${library.id}"
+        override val title = library.title
+    }
+
+    data object Search : MainTab {
+        override val key = "search"
+        override val title = "Поиск"
+    }
+
+    data object Settings : MainTab {
+        override val key = "settings"
+        override val title = "Настройки"
+    }
+}
+
 /**
  * Главный экран: верхние вкладки поверх контента, как на tvOS.
- * Состав вкладок динамический:
- *   Главная | <библиотеки пользователя с сервера> | Поиск | Настройки
+ * Выбор вкладки хранится по стабильному ключу, чтобы подгрузка библиотек
+ * не сдвигала активную вкладку.
  */
 @Composable
 fun MainScreen(
@@ -64,40 +89,34 @@ fun MainScreen(
     viewModel: MainViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTabKey by rememberSaveable { mutableStateOf(MainTab.Home.key) }
 
     val tabs = buildList {
-        add("Главная")
-        addAll(state.libraries.map { it.title })
-        add("Поиск")
-        add("Настройки")
+        add(MainTab.Home)
+        addAll(state.libraries.map { MainTab.LibraryTab(it) })
+        add(MainTab.Search)
+        add(MainTab.Settings)
     }
-
-    // Если список библиотек изменился — не дать фокусу уйти за границы
-    val safeTab = selectedTab.coerceIn(0, tabs.lastIndex)
-    if (safeTab != selectedTab) selectedTab = safeTab
+    val selectedTab = tabs.firstOrNull { it.key == selectedTabKey } ?: MainTab.Home
+    val selectedIndex = tabs.indexOf(selectedTab)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val libraryIndex = selectedTab - 1
-        when {
-            selectedTab == 0 -> HomeScreen(onOpenDetails = onOpenDetails, onOpenPlayer = onOpenPlayer)
-            selectedTab == tabs.lastIndex - 1 -> SearchScreen(onOpenDetails = onOpenDetails)
-            selectedTab == tabs.lastIndex -> SettingsScreen()
-            libraryIndex in state.libraries.indices -> {
-                val library = state.libraries[libraryIndex]
-                key(library.id) {
-                    BrowseScreen(
-                        library = library,
-                        onOpenDetails = onOpenDetails,
-                    )
-                }
+        when (val tab = selectedTab) {
+            MainTab.Home -> HomeScreen(onOpenDetails = onOpenDetails, onOpenPlayer = onOpenPlayer)
+            MainTab.Search -> SearchScreen(onOpenDetails = onOpenDetails)
+            MainTab.Settings -> SettingsScreen()
+            is MainTab.LibraryTab -> key(tab.library.id) {
+                BrowseScreen(
+                    library = tab.library,
+                    onOpenDetails = onOpenDetails,
+                )
             }
         }
 
         TopTabBar(
-            tabs = tabs,
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
+            tabs = tabs.map { it.title },
+            selectedIndex = selectedIndex,
+            onSelect = { selectedTabKey = tabs[it].key },
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

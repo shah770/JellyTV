@@ -13,12 +13,30 @@ android {
         applicationId = "com.shah.jellytv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 2
+        versionName = (project.findProperty("appVersionName") as? String) ?: "0.2.0"
+        buildConfigField(
+            "String",
+            "GITHUB_API_BASE_URL",
+            "\"${(project.findProperty("githubApiBaseUrl") as? String) ?: "https://api.github.com"}\"",
+        )
+    }
+
+    val signingKeystore = project.findProperty("signingKeystore") as? String
+    if (signingKeystore != null) {
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(signingKeystore)
+            storePassword = project.findProperty("signingStorePassword") as? String
+            keyAlias = project.findProperty("signingKeyAlias") as? String
+            keyPassword = project.findProperty("signingKeyPassword") as? String
+        }
     }
 
     buildTypes {
         release {
+            if (signingKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -40,6 +58,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
@@ -83,6 +102,8 @@ dependencies {
     implementation(libs.jellyfin.core)
     implementation(libs.slf4j.api)
     implementation(libs.slf4j.simple)
+
+    implementation(libs.okhttp)
 
     // Загрузка изображений
     implementation(libs.coil.compose)

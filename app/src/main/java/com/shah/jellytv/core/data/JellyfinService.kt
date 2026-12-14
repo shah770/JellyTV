@@ -2,6 +2,7 @@ package com.shah.jellytv.core.data
 
 import android.content.Context
 import android.net.Uri
+import com.shah.jellytv.BuildConfig
 import com.shah.jellytv.core.session.SessionManager
 import com.shah.jellytv.core.session.SessionState
 import kotlinx.coroutines.CancellationException
@@ -33,7 +34,7 @@ class JellyfinService(
     private val sessionManager: SessionManager,
 ) {
     private val jellyfin: Jellyfin = createJellyfin {
-        clientInfo = ClientInfo(name = "JellyTV", version = "0.1.0")
+        clientInfo = ClientInfo(name = "JellyTV", version = BuildConfig.VERSION_NAME)
         this.context = context
     }
 
@@ -99,6 +100,7 @@ class JellyfinService(
             val url = normalizeServerUrl(serverUrl)
             withTimeout(15_000) {
                 val api = api(url)
+                if (api.accessToken != null) api.update(accessToken = null)
                 val auth = try {
                     api.authenticationApi
                         .authenticateUserByName(AuthenticateUserByName(username = username, pw = password))

@@ -7,6 +7,7 @@ import com.shah.jellytv.core.data.JellyfinContentRepository
 import com.shah.jellytv.core.data.JellyfinService
 import com.shah.jellytv.core.model.Library
 import com.shah.jellytv.core.session.SessionManager
+import com.shah.jellytv.core.update.AppUpdateManager
 import com.shah.jellytv.ui.main.MainViewModel
 import com.shah.jellytv.ui.screens.auth.AuthViewModel
 import com.shah.jellytv.ui.screens.browse.BrowseViewModel
@@ -22,6 +23,7 @@ val appModule = module {
 
     single { SessionManager(androidContext()) }
     single { JellyfinService(androidContext(), get()) }
+    single { AppUpdateManager(androidContext(), get()) }
 
     single { FakeContentRepository() }
     single { JellyfinContentRepository(get(), get()) }
@@ -33,5 +35,5 @@ val appModule = module {
     viewModel { (library: Library) -> BrowseViewModel(get(), library) }
     viewModel { (itemId: String) -> DetailsViewModel(get(), itemId) }
     viewModel { SearchViewModel(get()) }
-    viewModel { SettingsViewModel(get()) }
+    viewModel { SettingsViewModel(get(), get(), get()) }
 }
