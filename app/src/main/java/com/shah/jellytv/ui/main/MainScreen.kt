@@ -8,10 +8,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shah.jellytv.core.data.ContentRepository
@@ -91,6 +93,11 @@ fun MainScreen(
     val state by viewModel.state.collectAsState()
     var selectedTabKey by rememberSaveable { mutableStateOf(MainTab.Home.key) }
 
+    // Фокус-якоря для навигации пультом: меню <-> контент выбранной вкладки.
+    val selectedTabFocusRequester = remember { FocusRequester() }
+    val homeFocusRequester = remember { FocusRequester() }
+    val browseFocusRequester = remember { FocusRequester() }
+
     val tabs = buildList {
         add(MainTab.Home)
         addAll(state.libraries.map { MainTab.LibraryTab(it) })
@@ -100,15 +107,28 @@ fun MainScreen(
     val selectedTab = tabs.firstOrNull { it.key == selectedTabKey } ?: MainTab.Home
     val selectedIndex = tabs.indexOf(selectedTab)
 
+    fun moveFocusDown(): Boolean = when (selectedTab) {
+        MainTab.Home -> runCatching { homeFocusRequester.requestFocus() }.isSuccess
+        is MainTab.LibraryTab -> runCatching { browseFocusRequester.requestFocus() }.isSuccess
+        else -> false
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         when (val tab = selectedTab) {
-            MainTab.Home -> HomeScreen(onOpenDetails = onOpenDetails, onOpenPlayer = onOpenPlayer)
+            MainTab.Home -> HomeScreen(
+                onOpenDetails = onOpenDetails,
+                onOpenPlayer = onOpenPlayer,
+                onExitUp = { runCatching { selectedTabFocusRequester.requestFocus() }.isSuccess },
+                heroButtonFocusRequester = homeFocusRequester,
+            )
+
             MainTab.Search -> SearchScreen(onOpenDetails = onOpenDetails)
             MainTab.Settings -> SettingsScreen()
             is MainTab.LibraryTab -> key(tab.library.id) {
                 BrowseScreen(
                     library = tab.library,
                     onOpenDetails = onOpenDetails,
+                    contentFocusRequester = browseFocusRequester,
                 )
             }
         }
@@ -117,6 +137,8 @@ fun MainScreen(
             tabs = tabs.map { it.title },
             selectedIndex = selectedIndex,
             onSelect = { selectedTabKey = tabs[it].key },
+            selectedTabFocusRequester = selectedTabFocusRequester,
+            onMoveDown = ::moveFocusDown,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

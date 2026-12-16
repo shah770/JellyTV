@@ -9,13 +9,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.shah.jellytv.core.model.MediaItem
 import com.shah.jellytv.ui.theme.JellyTvColors
+import com.shah.jellytv.ui.theme.JellyTvTokens
 
-/** Горизонтальный ряд карточек с заголовком. */
+/**
+ * Единый горизонтальный ряд контента: заголовок и ленивый список
+ * карточек одинаковой высоты. Фокус плавно перемещается стрелками,
+ * список сам догоняет выбранную карточку.
+ */
 @Composable
 fun MediaRow(
     title: String,
@@ -27,16 +31,19 @@ fun MediaRow(
 ) {
     if (items.isEmpty()) return
 
-    Column(modifier = modifier.padding(vertical = 12.dp)) {
+    Column(modifier = modifier.padding(bottom = JellyTvTokens.Spacing.xl)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = JellyTvColors.TextPrimary,
-            modifier = Modifier.padding(start = 64.dp, bottom = 12.dp),
+            modifier = Modifier.padding(
+                start = JellyTvTokens.Spacing.screenEdge,
+                bottom = JellyTvTokens.Spacing.md,
+            ),
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 64.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(horizontal = JellyTvTokens.Spacing.screenEdge),
+            horizontalArrangement = Arrangement.spacedBy(JellyTvTokens.Spacing.lg),
         ) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 MediaCard(

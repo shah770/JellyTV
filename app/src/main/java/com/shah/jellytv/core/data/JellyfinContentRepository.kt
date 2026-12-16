@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -26,6 +27,7 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.PersonKind
+import org.jellyfin.sdk.model.api.SortOrder
 import java.util.UUID
 
 /**
@@ -74,16 +76,48 @@ class JellyfinContentRepository(
                     .content.items.orEmpty()
                     .map { it.toMediaItem(api) }
             }
+            val popularMoviesDeferred = async {
+                api.libraryApi
+                    .getItems(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.MOVIE),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.COMMUNITY_RATING),
+                        sortOrder = listOf(SortOrder.DESCENDING),
+                        limit = 15,
+                        enableTotalRecordCount = false,
+                    )
+                    .content.items.orEmpty()
+                    .map { it.toMediaItem(api) }
+            }
+            val newSeriesDeferred = async {
+                api.libraryApi
+                    .getItems(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.SERIES),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.DATE_CREATED),
+                        sortOrder = listOf(SortOrder.DESCENDING),
+                        limit = 15,
+                        enableTotalRecordCount = false,
+                    )
+                    .content.items.orEmpty()
+                    .map { it.toMediaItem(api) }
+            }
 
             val resume = resumeDeferred.await()
             val latest = latestDeferred.await()
             val nextUp = nextUpDeferred.await()
+            val popularMovies = popularMoviesDeferred.await()
+            val newSeries = newSeriesDeferred.await()
 
             HomeContent(
                 featured = latest.take(15),
                 resume = resume,
                 latest = latest,
                 nextUp = nextUp,
+                popularMovies = popularMovies,
+                newSeries = newSeries,
             )
         }
     }
@@ -106,6 +140,7 @@ class JellyfinContentRepository(
                     kind = when (dto.collectionType) {
                         CollectionType.MOVIES -> LibraryKind.MOVIES
                         CollectionType.TVSHOWS -> LibraryKind.SERIES
+                        CollectionType.LIVETV -> LibraryKind.LIVETV
                         else -> LibraryKind.OTHER
                     },
                 )
@@ -132,6 +167,12 @@ class JellyfinContentRepository(
             LibraryKind.SERIES -> {
                 types = listOf(BaseItemKind.SERIES)
                 recursive = true
+            }
+
+            // Вид «Эфир» не отдаёт дочерние элементы через обычный /Items —
+            // каналы доступны только через LiveTv API.
+            LibraryKind.LIVETV -> {
+                return@withContext liveTvChannels(api, userId, startIndex, limit)
             }
 
             LibraryKind.OTHER -> {
@@ -212,8 +253,24 @@ class JellyfinContentRepository(
         "$base/Videos/$id/stream?static=true&api_key=${s.token}"
     }
 
-    private fun String.withAuth(api: ApiClient): String {
-        val token = api.accessToken ?: return this
+    /** Каналы Live TV: у виртуального вида «Эфир» нет дочерних элементов, поэтому идём в LiveTv API. */
+    private suspend fun liveTvChannels(
+        api: ApiClient,
+        userId: UUID,
+        startIndex: Int,
+        limit: Int,
+    ): List<MediaItem> = api.liveTvApi
+        .getLiveTvChannels(
+            userId = userId,
+            startIndex = startIndex,
+            limit = limit,
+            enableImages = true,
+            sortBy = listOf(ItemSortBy.SORT_NAME),
+        )
+        .content.items.orEmpty()
+        .map { it.toMediaItem(api) }
+
+    private fun String.withAuth(api: ApiClient): String {        val token = api.accessToken ?: return this
         return if (contains("?")) "$this&api_key=$token" else "$this?api_key=$token"
     }
 
@@ -271,6 +328,7 @@ class JellyfinContentRepository(
             backdropUrl = backdrop,
             overview = overview,
             year = productionYear,
+            ageRating = officialRating?.takeIf { it.isNotBlank() },
             rating = communityRating,
             durationSec = runTimeTicks?.let { (it / 10_000_000).toInt() },
             progress = (userData?.playedPercentage ?: 0.0).toFloat() / 100f,

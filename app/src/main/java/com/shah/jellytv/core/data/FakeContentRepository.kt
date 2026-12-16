@@ -109,6 +109,18 @@ class FakeContentRepository : ContentRepository {
 
     private val all: List<MediaItem> = movies + seriesList
 
+    private fun channels() = listOf(
+        "Первый", "Новости 24", "Кино HD", "Спорт Плюс", "Музыка ТВ",
+    ).mapIndexed { index, name ->
+        MediaItem(
+            id = "ch$index",
+            title = name,
+            subtitle = "ТВ-канал",
+            imageUrl = img("jellytv-channel-$index", 400, 225),
+            type = MediaType.MOVIE,
+        )
+    }
+
     override suspend fun home(): HomeContent {
         delay(400) // имитация сети
         return HomeContent(
@@ -131,11 +143,15 @@ class FakeContentRepository : ContentRepository {
                     progress = 0.0f,
                 ),
             ),
+            popularMovies = movies.sortedByDescending { it.rating ?: 0f },
+            newSeries = seriesList.sortedByDescending { it.year ?: 0 },
         )
     }
 
     private val demoLibraries = listOf(
+        Library("lib-livetv", "Эфир", LibraryKind.LIVETV),
         Library("lib-movies", "Фильмы", LibraryKind.MOVIES),
+        Library("lib-boxsets", "Коллекции", LibraryKind.OTHER),
         Library("lib-series", "Сериалы", LibraryKind.SERIES),
         Library("lib-cartoons", "Мультфильмы", LibraryKind.OTHER),
     )
@@ -148,8 +164,13 @@ class FakeContentRepository : ContentRepository {
     override suspend fun libraryItems(library: Library, startIndex: Int, limit: Int): List<MediaItem> {
         delay(300)
         val items = when (library.id) {
+            "lib-livetv" -> channels()
             "lib-movies" -> movies
             "lib-series" -> seriesList
+            "lib-boxsets" -> listOf(
+                movies[2].copy(id = "box1", title = "Фантастика — коллекция"),
+                movies[4].copy(id = "box2", title = "Приключения — коллекция"),
+            )
             // «Мультфильмы» — чтобы показать, что вкладки и контент
             // могут быть любыми, как на сервере
             "lib-cartoons" -> listOf(movies[7], movies[11], seriesList[6], movies[1])

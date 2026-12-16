@@ -3,7 +3,7 @@ package com.shah.jellytv.core.model
 enum class MediaType { MOVIE, SERIES, EPISODE }
 
 /** Тип библиотеки Jellyfin (collectionType из User Views). */
-enum class LibraryKind { MOVIES, SERIES, OTHER }
+enum class LibraryKind { MOVIES, SERIES, LIVETV, OTHER }
 
 /**
  * Библиотека Jellyfin (User View) — то, что пользователь видит
@@ -42,6 +42,8 @@ data class MediaItem(
     val backdropUrl: String? = null,
     val overview: String? = null,
     val year: Int? = null,
+    /** Возрастной рейтинг из Jellyfin (OfficialRating), например «18+». */
+    val ageRating: String? = null,
     /** 0..10 */
     val rating: Float? = null,
     val durationSec: Int? = null,
@@ -59,4 +61,8 @@ data class HomeContent(
     val resume: List<MediaItem>,
     val latest: List<MediaItem>,
     val nextUp: List<MediaItem>,
+    /** Популярные фильмы (по рейтингу сообщества). */
+    val popularMovies: List<MediaItem> = emptyList(),
+    /** Новые сериалы (по дате добавления на сервер). */
+    val newSeries: List<MediaItem> = emptyList(),
 )

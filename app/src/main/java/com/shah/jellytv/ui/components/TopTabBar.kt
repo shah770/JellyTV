@@ -1,5 +1,8 @@
 package com.shah.jellytv.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,22 +27,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.shah.jellytv.ui.theme.JellyTvColors
+import com.shah.jellytv.ui.theme.JellyTvTokens
 
 /**
- * Верхняя панель вкладок в стиле tvOS: контент вкладки переключается
- * уже при наведении фокуса, активная подчёркнута акцентом.
- * При большом числе библиотек панель прокручивается по горизонтали.
+ * Верхняя навигация в стиле tvOS/Netflix: логотип слева, вкладки с тонким
+ * голубым индикатором у активной. Конент вкладки переключается уже при
+ * получении фокуса. При большом числе библиотек панель прокручивается
+ * по горизонтали. Стрелка вниз передаёт фокус контенту экрана.
  */
 @Composable
 fun TopTabBar(
@@ -47,20 +59,22 @@ fun TopTabBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    selectedTabFocusRequester: FocusRequester = remember { FocusRequester() },
+    onMoveDown: () -> Boolean = { false },
 ) {
-    val selectedTabFocus = remember { FocusRequester() }
     val scrollState = rememberScrollState()
 
     LaunchedEffect(Unit) {
-        selectedTabFocus.requestFocus()
+        runCatching { selectedTabFocusRequester.requestFocus() }
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .height(JellyTvTokens.TabBar.height)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(JellyTvColors.ScrimTop, Color.Transparent),
+                    colors = listOf(JellyTvColors.Background.copy(alpha = 0.88f), Color.Transparent),
                 ),
             ),
     ) {
@@ -68,25 +82,21 @@ fun TopTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 48.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = JellyTvTokens.Spacing.screenEdge)
+                .align(Alignment.CenterStart),
+            horizontalArrangement = Arrangement.spacedBy(JellyTvTokens.Spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "JellyTV",
-                style = MaterialTheme.typography.titleLarge,
-                color = JellyTvColors.Accent,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.width(16.dp))
+            Logo()
+            Spacer(Modifier.width(JellyTvTokens.Spacing.sm))
             tabs.forEachIndexed { index, title ->
                 TabItem(
                     title = title,
                     selected = index == selectedIndex,
                     onActivate = { onSelect(index) },
+                    onMoveDown = onMoveDown,
                     modifier = if (index == selectedIndex) {
-                        Modifier.focusRequester(selectedTabFocus)
+                        Modifier.focusRequester(selectedTabFocusRequester)
                     } else {
                         Modifier
                     },
@@ -97,14 +107,46 @@ fun TopTabBar(
 }
 
 @Composable
+private fun Logo() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "Jelly",
+            style = MaterialTheme.typography.titleLarge,
+            color = JellyTvColors.TextPrimary,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            text = "TV",
+            style = MaterialTheme.typography.titleLarge,
+            color = JellyTvColors.Accent,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
 private fun TabItem(
     title: String,
     selected: Boolean,
     onActivate: () -> Unit,
+    onMoveDown: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
+
+    val focusBgAlpha by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(JellyTvTokens.Motion.fastMs),
+        label = "tabFocusBg",
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (selected) 28.dp else 0.dp,
+        animationSpec = tween(JellyTvTokens.Motion.defaultMs),
+        label = "tabIndicator",
+    )
 
     LaunchedEffect(focused) {
         if (focused) bringIntoView.bringIntoView()
@@ -114,14 +156,21 @@ private fun TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .bringIntoViewRequester(bringIntoView)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) JellyTvColors.SurfaceVariant else Color.Transparent)
+            .clip(RoundedCornerShape(JellyTvTokens.Radius.image))
+            .background(JellyTvColors.SurfaceElevated.copy(alpha = 0.85f * focusBgAlpha))
             .onFocusChanged { state ->
                 focused = state.isFocused
                 if (state.isFocused) onActivate()
             }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                    onMoveDown()
+                } else {
+                    false
+                }
+            }
             .clickable { onActivate() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = JellyTvTokens.Spacing.lg, vertical = JellyTvTokens.Spacing.sm),
     ) {
         Text(
             text = title,
@@ -135,12 +184,14 @@ private fun TabItem(
             maxLines = 1,
             softWrap = false,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(JellyTvTokens.Spacing.xs))
         Box(
             modifier = Modifier
-                .width(36.dp)
+                .width(indicatorWidth)
                 .height(3.dp)
-                .background(if (selected) JellyTvColors.Accent else Color.Transparent),
+                .clip(RoundedCornerShape(2.dp))
+                .alpha(if (selected) 1f else 0f)
+                .background(JellyTvColors.Accent),
         )
     }
 }

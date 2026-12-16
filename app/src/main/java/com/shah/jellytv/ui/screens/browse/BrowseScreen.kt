@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -36,10 +37,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.shah.jellytv.core.data.ContentRepository
 import com.shah.jellytv.core.model.Library
+import com.shah.jellytv.core.model.LibraryKind
 import com.shah.jellytv.core.model.MediaItem
 import com.shah.jellytv.ui.components.CardAspect
 import com.shah.jellytv.ui.components.MediaCard
 import com.shah.jellytv.ui.theme.JellyTvColors
+import com.shah.jellytv.ui.theme.JellyTvTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -133,6 +136,7 @@ fun BrowseScreen(
     library: Library,
     onOpenDetails: (String) -> Unit,
     viewModel: BrowseViewModel = koinViewModel(key = "browse_${library.id}") { parametersOf(library) },
+    contentFocusRequester: FocusRequester? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val gridState = rememberLazyGridState()
@@ -145,7 +149,7 @@ fun BrowseScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(88.dp))
+        Spacer(Modifier.height(JellyTvTokens.TabBar.height + JellyTvTokens.Spacing.lg))
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -178,18 +182,21 @@ fun BrowseScreen(
             }
 
             else -> {
+                // Каналы Эфира — широкие карточки под логотипы/экраны каналов.
+                val aspect = if (library.kind == LibraryKind.LIVETV) CardAspect.WIDE else CardAspect.POSTER
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(minSize = 170.dp),
-                    contentPadding = PaddingValues(horizontal = 64.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(28.dp),
+                    columns = GridCells.Adaptive(minSize = if (aspect == CardAspect.WIDE) 300.dp else 170.dp),
+                    contentPadding = PaddingValues(horizontal = JellyTvTokens.Spacing.screenEdge, vertical = JellyTvTokens.Spacing.lg),
+                    horizontalArrangement = Arrangement.spacedBy(JellyTvTokens.Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(JellyTvTokens.Spacing.xxl),
                 ) {
-                    itemsIndexed(state.items, key = { _, item -> item.id }) { _, item ->
+                    itemsIndexed(state.items, key = { _, item -> item.id }) { index, item ->
                         MediaCard(
                             item = item,
-                            aspect = CardAspect.POSTER,
+                            aspect = aspect,
                             onClick = onOpenDetails,
+                            focusRequester = if (index == 0) contentFocusRequester else null,
                         )
                     }
                 }

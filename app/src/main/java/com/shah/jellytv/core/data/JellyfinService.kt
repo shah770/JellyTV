@@ -54,8 +54,8 @@ class JellyfinService(
             accessToken = token,
             httpClientOptions = HttpClientOptions(
                 connectTimeout = 6.seconds,
-                requestTimeout = 60.seconds,
-                socketTimeout = 12.seconds,
+                requestTimeout = 90.seconds,
+                socketTimeout = 25.seconds,
             ),
         )
         cachedApi = created

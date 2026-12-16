@@ -1,6 +1,7 @@
 package com.shah.jellytv.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.shah.jellytv.core.model.MediaItem
 import com.shah.jellytv.ui.theme.JellyTvColors
+import com.shah.jellytv.ui.theme.JellyTvTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,6 +42,7 @@ private const val AUTO_SCROLL_MS = 10_000L
 /**
  * Карусель избранного на «Главной»: автопрокрутка каждые 10 секунд,
  * переключение стрелками влево/вправо при фокусе на кнопках баннера.
+ * Высоту задаёт родитель — она считается от доступного пространства экрана.
  */
 @Composable
 fun FeaturedCarousel(
@@ -47,6 +50,8 @@ fun FeaturedCarousel(
     onPlay: (String) -> Unit,
     onDetails: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onExitUp: (() -> Boolean)? = null,
+    firstButtonFocusRequester: FocusRequester? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -121,7 +126,11 @@ fun FeaturedCarousel(
                 item = items[page],
                 onPlay = onPlay,
                 onDetails = onDetails,
-                playFocusRequester = playFocus,
+                playFocusRequester = if (page == 0) {
+                    firstButtonFocusRequester ?: playFocus
+                } else {
+                    playFocus
+                },
                 detailsFocusRequester = detailsFocus,
                 onButtonFocusChange = { button, isFocused ->
                     if (isFocused) {
@@ -130,6 +139,7 @@ fun FeaturedCarousel(
                         focusedButton = null
                     }
                 },
+                onExitUp = onExitUp,
             )
         }
 
@@ -137,24 +147,28 @@ fun FeaturedCarousel(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 48.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(end = JellyTvTokens.Spacing.screenEdge, bottom = JellyTvTokens.Spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(JellyTvTokens.Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 items.forEachIndexed { index, _ ->
                     val active = index == pagerState.currentPage
                     val dotWidth by animateDpAsState(
-                        targetValue = if (active) 24.dp else 8.dp,
+                        targetValue = if (active) 22.dp else 6.dp,
+                        animationSpec = tween(JellyTvTokens.Motion.defaultMs),
                         label = "carouselDotWidth",
                     )
                     Box(
                         modifier = Modifier
                             .width(dotWidth)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(
-                                if (active) JellyTvColors.Accent
-                                else JellyTvColors.TextSecondary.copy(alpha = 0.45f),
+                                if (active) {
+                                    JellyTvColors.Accent
+                                } else {
+                                    JellyTvColors.TextSecondary.copy(alpha = 0.4f)
+                                },
                             ),
                     )
                 }
